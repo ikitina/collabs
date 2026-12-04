@@ -1,5 +1,13 @@
-node_modules/
-.env
-dist/
+import { Request, Response, NextFunction } from 'express';
+Env. 
 .env.*
 !.env.example
+  "main": "dist/server.js",
+coverage
+# Archivos privados y generados
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+coverage/

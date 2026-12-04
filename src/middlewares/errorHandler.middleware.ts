@@ -1,28 +1,61 @@
 
 import { Request, Response, NextFunction } from 'express';
+import { DomainError } from '../errors/domain.error';
 
-// Manejar rutas inexistentes (404)
+const domainErrorStatus: Record<DomainError['code'], number> = {
+  VALIDATION_ERROR: 400,
+  NOT_FOUND: 404,
+  CONFLICT: 409
+};
+
+// Middleware para rutas inexistentes
 export const notFoundMiddleware = (
   req: Request,
   res: Response,
-  next: NextFunction
+  _next: NextFunction
 ): void => {
   res.status(404).json({
-    status: 'error',
-    message: `Ruta no encontrada: ${req.method} ${req.originalUrl}`,
-    timestamp: new Date().toISOString()
+    success: false,
+    code: 'NOT_FOUND',
+    error: `Ruta no encontrada: ${req.method} ${req.originalUrl}`
   });
 };
 
-// Manejar errores internos (500)
+// Middleware global para manejar errores
 export const errorHandlerMiddleware = (
-  err: Error,
-  req: Request,
+  err: unknown,
+  _req: Request,
   res: Response,
   next: NextFunction
 ): void => {
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
 
-  console.error('[ERROR INTERNO]', err.message);
+  if (err instanceof DomainError) {
+    res.status(domainErrorStatus[err.code]).json({
+      success: false,
+      code: err.code,
+      error: err.message
+    });
+    return;
+  }
+
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'type' in err &&
+    err.type === 'entity.parse.failed'
+  ) {
+    res.status(400).json({
+      success: false,
+      error: 'El cuerpo JSON está malformado.'
+    });
+    return;
+  }
+
+  console.error(err);
 
   res.status(500).json({
     status: 'error',
@@ -30,3 +63,6 @@ export const errorHandlerMiddleware = (
     timestamp: new Date().toISOString()
   });
 };
+
+// Se conserva el nombre anterior por compatibilidad
+export const globalErrorHandler = errorHandlerMiddleware;

@@ -1,69 +1,90 @@
-
 import { Request, Response, NextFunction } from 'express';
-import { CreateLoanDTO } from '../dtos/loan.dto';
+import { ICreateLoanDTO } from '../dtos/loan.dto';
 
-export const validateLoanMiddleware = (
+const isUuid = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+const isCreateLoanDTO = (value: unknown): value is ICreateLoanDTO => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+
+  const loan = value as Record<string, unknown>;
+  const allowedFields = new Set([
+    'roomId',
+    'instructorId',
+    'guardaId',
+    'numeroPc'
+  ]);
+  return (
+    Object.keys(loan).every((key) => allowedFields.has(key)) &&
+    isUuid(loan.roomId) &&
+    isUuid(loan.instructorId) &&
+    isUuid(loan.guardaId) &&
+    typeof loan.numeroPc === 'number' &&
+    Number.isInteger(loan.numeroPc)
+  );
+};
+
+export const validateLoanPayload = (
   req: Request,
   res: Response,
   next: NextFunction
 ): void => {
-
-  const {
-    aula,
-    numeroPC,
-    nombreGuardaEntrega,
-    instructorRecibe
-  } = req.body;
-
-  const errores: string[] = [];
-
-  if (!aula || typeof aula !== 'string' || !aula.trim()) {
-    errores.push('El campo aula es obligatorio y debe ser texto');
-  }
-
-  if (
-    numeroPC === undefined ||
-    numeroPC === null ||
-    typeof numeroPC !== 'number' ||
-    !Number.isInteger(numeroPC) ||
-    numeroPC <= 0
-  ) {
-    errores.push('El campo numeroPC debe ser un número entero positivo');
-  }
-
-  if (
-    !nombreGuardaEntrega ||
-    typeof nombreGuardaEntrega !== 'string' ||
-    !nombreGuardaEntrega.trim()
-  ) {
-    errores.push('El campo nombreGuardaEntrega es obligatorio y debe ser texto');
-  }
-
-  if (
-    !instructorRecibe ||
-    typeof instructorRecibe !== 'string' ||
-    !instructorRecibe.trim()
-  ) {
-    errores.push('El campo instructorRecibe es obligatorio y debe ser texto');
-  }
-
-  if (errores.length > 0) {
+  const body: unknown = req.body;
+  if (!isCreateLoanDTO(body)) {
     res.status(400).json({
-      status: 'error',
-      message: 'Error de validación',
-      errors: errores
+      success: false,
+      error: 'Datos del préstamo inválidos.'
+    });
+    return;
+  }
+  next();
+};
+
+export const validateLoanIdParameter = (
+  req: Request<{ id: string }>,
+  res: Response,
+  next: NextFunction
+): void => {
+  const { id } = req.params;
+  const isPositiveBigInt =
+    /^[1-9]\d*$/.test(id) &&
+    id.length <= 19 &&
+    BigInt(id) <= 9223372036854775807n;
+
+  if (!isPositiveBigInt) {
+    res.status(400).json({
+      success: false,
+      code: 'VALIDATION_ERROR',
+      error: 'El identificador del préstamo debe ser un entero positivo.'
     });
     return;
   }
 
-  const datosValidados: CreateLoanDTO = {
-    aula,
-    numeroPC,
-    nombreGuardaEntrega,
-    instructorRecibe
-  };
+  next();
+};
 
-  req.body = datosValidados;
+export const validateLoanSearchQuery = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void => {
+  const { roomId } = req.query;
+  const isUuid =
+    roomId === undefined ||
+    (typeof roomId === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roomId));
+
+  if (!isUuid) {
+    res.status(400).json({
+      success: false,
+      code: 'VALIDATION_ERROR',
+      error: 'El filtro roomId debe ser un UUID válido.'
+    });
+    return;
+  }
 
   next();
 };

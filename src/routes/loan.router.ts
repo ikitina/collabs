@@ -1,15 +1,17 @@
-
 import { Router } from 'express';
 import { LoanController } from '../controllers/loan.controller';
-import { validateLoanMiddleware } from '../middlewares/validateLoan.middleware';
+import {
+  validateLoanIdParameter,
+  validateLoanPayload,
+  validateLoanSearchQuery
+} from '../middlewares/validateLoan.middleware';
 
 const router = Router();
 
-// Registrar préstamo con validación previa
-router.post(
-  '/',
-  validateLoanMiddleware,
-  LoanController.createLoan
-);
+router.post('/', validateLoanPayload, LoanController.createLoan);
+router.get('/search', validateLoanSearchQuery, LoanController.getLoansByFilter);
+router.get('/:id', validateLoanIdParameter, LoanController.getLoanById);
+router.put('/:id/accept', validateLoanIdParameter, LoanController.acceptLoan);
+
 
 export default router;
